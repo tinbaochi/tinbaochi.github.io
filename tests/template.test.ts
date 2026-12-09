@@ -115,6 +115,49 @@ describe.skipIf(!has)('original template adapter (RPT-01/02/03 structural)', () 
   });
 });
 
+describe('cover of the web template, laid out like the user\'s deck of 06/12/2026 (09/12/2026)', () => {
+  const WEB = 'web/public/templates/skill-so-xay-dung.pptx';
+  const images = new Map<string, TemplateImage>([['img1', { bytes: PNG, ext: 'png', width: 2, height: 1, credit: 'Báo mẫu', sourceUrl: 'https://fixture-a.example.vn/x' }]]);
+  const base = {
+    organization: 'SỞ XÂY DỰNG THÀNH PHỐ HỒ CHÍ MINH – VĂN PHÒNG SỞ', reportDate: '2026-12-06', images, coverImageKey: 'img1', tcFeatureKey: null,
+    stories: [story(1, 'needs_attention', true), story(2, 'needs_attention'), story(3, 'positive'), story(4, 'neutral')],
+    window: { from: '2026-12-05T16:05:00+07:00', to: '2026-12-06T08:00:00+07:00' },
+  };
+  const cover = async (o: Partial<Omit<typeof base, 'coverImageKey'>> & { images?: Map<string, TemplateImage>; coverImageKey?: string | null } = {}) => {
+    const out = await buildFromTemplate(readFileSync(WEB), { ...base, ...o });
+    const zip = await JSZip.loadAsync(out.bytes);
+    const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+    const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+    expect(XMLValidator.validate(xml)).toBe(true);
+    return { xml, rels, notes: out.notes, text: [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join('|') };
+  };
+  it('red heading with the office and the period, green title, "Khung tin" footer, bulleted lists', async () => {
+    const c = await cover();
+    expect(c.text).toContain('VĂN PHÒNG SỞ - ĐIỂM TIN BÁO CHÍ|SÁNG NGÀY 06/12/2026');
+    expect(c.text).toContain('TỔNG HỢP THÔNG TIN BÁO CHÍ|PHẢN ÁNH VỀ NGÀNH XÂY DỰNG|');
+    expect(c.text).toContain('TIN CẦN NGHIÊN CỨU,|XỬ LÝ|2 tin');
+    expect(c.text).toContain('• [Mẫu thử] Nhãn 1');
+    expect(c.text).toContain('Khung tin: từ 16:05 05/12/2026 đến 08:00 06/12/2026 (giờ Việt Nam)');
+    // no sample content of the template / of the user's deck left
+    for (const stale of ['Triều cường', 'Tiêu đề tin có ảnh bìa', 'Thanh Niên', 'Gỡ vướng', 'thanhnien.vn', 'dantri']) expect(c.xml + c.rels, stale).not.toContain(stale);
+    expect((await cover({ window: { from: '2026-12-06T08:01:00+07:00', to: '2026-12-06T16:00:00+07:00' } })).text).toContain('CHIỀU NGÀY 06/12/2026');
+  });
+  it('photo credit on the photo, caption = story title + "Nguồn:" linked to the article + time posted', async () => {
+    const c = await cover();
+    expect(c.text).toContain('Ảnh: Báo mẫu');
+    expect(c.text).toMatch(/\[Mẫu thử\] Tiêu đề tin số 1[^|]*\|Nguồn: \|Báo mẫu\| \(19:30 08\/11\)/);
+    const rid = /<a:hlinkClick r:id="(rId\d+)"[^>]*tooltip="https:\/\/fixture-a\.example\.vn\/bai-1-1851101001\.htm"/.exec(c.xml)?.[1];
+    expect(rid).toBeTruthy();
+    expect(c.rels).toContain(`Id="${rid}"`);
+  });
+  it('no usable photo: frame, credit and caption all removed (never a substitute)', async () => {
+    const c = await cover({ images: new Map(), coverImageKey: null });
+    expect(c.text).not.toContain('Ảnh:');
+    expect(c.text).not.toContain('Nguồn:');
+    expect(c.xml).not.toContain('r:embed');
+  });
+});
+
 describe('template helpers', () => {
   it('reads PNG/JPEG dimensions', () => {
     expect(imageSize(PNG)).toEqual({ width: 2, height: 1, ext: 'png' });

@@ -509,7 +509,7 @@ export async function createApp(o: AppOptions): Promise<{ app: FastifyInstance; 
         const coverImageKey = stories.find((s) => s.group === 'needs_attention' && s.imageKey)?.imageKey ?? stories.find((s) => s.imageKey)?.imageKey ?? null;
         const r = await buildFromTemplate(tplBytes, {
           organization: settings.report.organization, reportDate: date, stories, images, coverImageKey, tcFeatureKey,
-          contactEmail: settings.report.contactEmail,
+          contactEmail: settings.report.contactEmail, window: m.window,
         });
         imageNotes.push(...r.notes);
         templateUsed = `${label} (sha256 ${createHash('sha256').update(tplBytes).digest('hex').slice(0, 16)})`;

@@ -1064,7 +1064,7 @@ class DemoApi implements Api {
     const info = chosen === UPLOAD_TEMPLATE_ID ? null : templateById(chosen);
     const fill = async (tplBytes: Uint8Array) => {
       const coverImageKey = stories.find((s) => s.group === 'needs_attention' && s.imageKey)?.imageKey ?? stories.find((s) => s.imageKey)?.imageKey ?? null;
-      const r = await buildFromTemplate(tplBytes, { organization: settings.report.organization, reportDate: date, stories, images, coverImageKey, tcFeatureKey, contactEmail: settings.report.contactEmail });
+      const r = await buildFromTemplate(tplBytes, { organization: settings.report.organization, reportDate: date, stories, images, coverImageKey, tcFeatureKey, contactEmail: settings.report.contactEmail, window: { from: w.from, to: w.to } });
       warn.push(...r.notes);
       return r.bytes;
     };

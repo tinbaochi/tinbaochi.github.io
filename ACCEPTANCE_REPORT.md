@@ -1,5 +1,10 @@
 # ACCEPTANCE_REPORT — Evidence log (2026-11-16, session 13 update)
 
+## Session 14y changes in status (2026-12-09)
+| ID | Status | Evidence |
+|---|---|---|
+| REP – web template cover like the user's deck (06/12/2026) | PASS (local render) | PowerPoint export of scripts/render-cover-check.ts output (08:00 and 16:00 windows) matches the user's slide 1: red office/period heading, green title, photo + credit strip, linked caption, blue summary bar, "TIN CẦN NGHIÊN CỨU, XỬ LÝ", bulleted lists, "Khung tin" footer. tests/template.test.ts: 3 new tests (texts, SÁNG/CHIỀU, link rel, no stale sample, no-photo case); old-template tests unchanged and passing. Live export pending push. |
+
 ## Session 14x changes in status (2026-11-26)
 | ID | Status | Evidence |
 |---|---|---|

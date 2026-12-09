@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { cutText, measureShape } from './textFit.js';
+import { cutText, measureShape, textWidthPt } from './textFit.js';
 import type { EditorialAssessment } from '../domain/schemas.js';
 import type { ReportStory } from './pptx.js';
 
@@ -23,7 +23,8 @@ export const TT_HEADING = 'TIN CẦN NGHIÊN CỨU, XỬ LÝ';
 
 interface Slot { card: number; badge: number; num: number; title: number; summary: number; source: number; propBg?: number; prop?: number; pic?: number }
 export const TEMPLATE_MAP = {
-  cover: { slide: 1, org: 2, title: 3, pic: 4098, summaryHeader: 7, tt: { count: 10, list: 11 }, tc: { count: 14, list: 15 }, tl: { count: 18, list: 19 }, date: 20, check: [3, 'TỔNG HỢP THÔNG TIN BÁO CHÍ'] },
+  // credit (#4099, on the photo) and caption (#4, under it) exist only in the cover updated on 09/12/2026 (see COVER_V2)
+  cover: { slide: 1, org: 2, title: 3, pic: 4098, credit: 4099, caption: 4, summaryHeader: 7, tt: { count: 10, list: 11 }, tc: { count: 14, list: 15 }, tl: { count: 18, list: 19 }, date: 20, check: [3, 'TỔNG HỢP THÔNG TIN BÁO CHÍ'] },
   ttFirst: {
     slide: 2, label: 3, heading: 4, sub: 5, pageNum: 25, check: [4, TT_TEMPLATE_HEADINGS],
     slots: [
@@ -69,6 +70,8 @@ export interface TemplateReportInput {
   tcSubtitle?: string;
   tlSubtitle?: string;
   contactEmail?: string;
+  /** collection window (ISO, +07:00): "SÁNG/CHIỀU NGÀY …" and "Khung tin: từ … đến …" on the cover */
+  window?: { from: string; to: string };
 }
 
 const EMU = 914400;
@@ -338,11 +341,11 @@ function fitShapeText(sp: string, paras: Run[][], o: { minPt: number; cut?: bool
  * Summary list (cover / recommendations) that never overflows its box: shows as many labels as fit and ends with
  * "… và N tin khác". Full stories are always on their own pages; measured with real widths.
  */
-function fittedList(xml: string, id: number, stories: ReportStory[], where: string, notes: string[]): Run[][] {
+function fittedList(xml: string, id: number, stories: ReportStory[], where: string, notes: string[], bullet = ''): Run[][] {
   if (!stories.length) return lines('(không có tin)');
   const sp = getShape(xml, id)!;
   const ok = (l: string[]) => fits(setParagraphs(sp, lines(...l), () => 0));
-  const all = stories.map((s) => s.shortLabel);
+  const all = stories.map((s) => `${bullet}${s.shortLabel}`);
   if (ok(all)) return lines(...all);
   const shown: string[] = [];
   for (const l of all) {
@@ -403,6 +406,63 @@ function listLines(stories: ReportStory[], max = 7): Run[][] {
   return lines(...shown);
 }
 
+/* ------------------------------------------------------------------ cover (09/12/2026 layout) */
+/** Vietnam wall-clock parts of an ISO instant */
+function vnParts(iso: string) {
+  const t = new Date(new Date(iso).getTime() + 7 * 3600_000);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return { hh: two(t.getUTCHours()), mi: two(t.getUTCMinutes()), dd: two(t.getUTCDate()), mo: two(t.getUTCMonth() + 1), y: String(t.getUTCFullYear()), hour: t.getUTCHours() };
+}
+/** "SÁNG" for the morning report, "CHIỀU" / "TỐI" for later ones (by the end of the window) */
+export function periodWord(windowTo?: string): string {
+  if (!windowTo) return '';
+  const h = vnParts(windowTo).hour;
+  return h < 12 ? 'SÁNG' : h < 18 ? 'CHIỀU' : 'TỐI';
+}
+/** "VĂN PHÒNG SỞ" from "SỞ XÂY DỰNG THÀNH PHỐ HỒ CHÍ MINH – VĂN PHÒNG SỞ" (the unit after the last dash) */
+export function officeName(org: string): string {
+  const parts = org.split(/\s+[–-]\s+/).map((x) => x.trim()).filter(Boolean);
+  return (parts[parts.length - 1] ?? org).toLocaleUpperCase('vi');
+}
+/**
+ * Caption under the cover photo, styled like the template's own runs: title (red italic) · "Nguồn: " · source as a
+ * link · " (giờ đăng)". One line: 14 pt → 12 pt, then the title is shortened with "…" (noted for the editor).
+ */
+function coverCaption(sp: string, p: { title: string; source: string; linkRid: string; url: string; time: string }, notes: string[]): string {
+  const rprs = [...sp.matchAll(/<a:r>([\s\S]*?)<\/a:r>/g)].map((r) => /<a:rPr[^>]*\/>|<a:rPr[^>]*>[\s\S]*?<\/a:rPr>/.exec(r[1]!)?.[0] ?? '<a:rPr lang="vi-VN"/>');
+  const linkAt = rprs.findIndex((r) => r.includes('hlinkClick'));
+  if (linkAt < 2) throw new TemplateMismatchError('Chú thích ảnh bìa không đúng mẫu (thiếu link nguồn)');
+  const [tR, sR, lR, hR] = [rprs[0]!, rprs[linkAt - 1]!, rprs[linkAt]!, rprs[linkAt + 1] ?? rprs[linkAt - 1]!];
+  const link = lR.replace(/<a:hlinkClick[^>]*\/>|<a:hlinkClick[^>]*>[\s\S]*?<\/a:hlinkClick>/, `<a:hlinkClick r:id="${p.linkRid}" tooltip="${esc(p.url)}"/>`);
+  const pPr = /<a:p>(<a:pPr[^>]*\/>|<a:pPr[^>]*>[\s\S]*?<\/a:pPr>)?/.exec(sp)?.[1] ?? '';
+  const build = (title: string, pt: number) => {
+    const r = (rpr: string, t: string) => `<a:r>${rpr}<a:t>${esc(t)}</a:t></a:r>`;
+    const para = `<a:p>${pPr}${r(tR, `${title} `)}${r(sR, 'Nguồn: ')}${r(link, p.source)}${p.time ? r(hR, ` (${p.time})`) : ''}</a:p>`;
+    const out = sp.replace(/(<p:txBody>[\s\S]*?(?:<a:lstStyle\/>|<\/a:lstStyle>))[\s\S]*<\/p:txBody>/, (_, head: string) => `${head}${para}</p:txBody>`);
+    return scaleFont(out, pt / firstPt(sp));
+  };
+  const full = /[.!?…]$/.test(p.title.trim()) ? p.title.trim() : `${p.title.trim()}.`;
+  // one line, measured with Arial widths × 0.92 (Times New Roman is about 10 % narrower; the caption's font)
+  const box = xfrm(sp);
+  const body = /<a:bodyPr[^>]*>/.exec(sp)?.[0] ?? '';
+  const ins = (n: string, d: number) => Number(new RegExp(String.raw`\s${n}="(\d+)"`).exec(body)?.[1] ?? d);
+  const widthPt = (box.cx - ins('lIns', 91440) - ins('rIns', 91440)) / 12700;
+  const fits = (_out: string, title: string, pt: number) => textWidthPt(`${title} Nguồn: ${p.source}${p.time ? ` (${p.time})` : ''}`, pt) * 0.92 <= widthPt;
+  for (let pt = firstPt(sp); pt >= 12; pt -= 1) {
+    const out = build(full, pt);
+    if (fits(out, full, pt)) return out;
+  }
+  let lo = 1, hi = full.length, best = cutText(full, 1);
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = cutText(full, mid);
+    if (fits('', t, 12)) (best = t), (lo = mid + 1);
+    else hi = mid - 1;
+  }
+  notes.push('Bìa – chú thích ảnh: tiêu đề dài hơn một dòng, đã rút gọn ("…").');
+  return build(best, 12);
+}
+
 export async function buildFromTemplate(templateBytes: Uint8Array, input: TemplateReportInput): Promise<{ bytes: Uint8Array; slideCount: number; notes: string[] }> {
   const zip = await JSZip.loadAsync(templateBytes);
   const notes: string[] = [];
@@ -439,17 +499,41 @@ export async function buildFromTemplate(templateBytes: Uint8Array, input: Templa
   {
     const m = TEMPLATE_MAP.cover;
     const c = mk(m.slide);
-    c.xml = editShape(c.xml, m.org, (sp) => setParagraphs(sp, lines(input.organization)));
-    c.xml = editShape(c.xml, m.title, (sp) => setParagraphs(sp, lines('TỔNG HỢP THÔNG TIN BÁO CHÍ', 'PHẢN ÁNH VỀ NGÀNH XÂY DỰNG', `NGÀY ${dateLabel}`)));
+    // COVER_V2 (user's deck of 06/12/2026): red "VĂN PHÒNG SỞ - ĐIỂM TIN BÁO CHÍ / SÁNG NGÀY …", green title, photo with
+    // a credit strip and a caption linking the source, "• " lists, "Khung tin: từ … đến …". Older templates keep their cover.
+    const v2 = !!getShape(c.xml, m.caption) && !!getShape(c.xml, m.credit);
+    const period = periodWord(input.window?.to);
+    if (v2) {
+      c.xml = editShape(c.xml, m.org, (sp) => fitShapeText(sp, lines(`${officeName(input.organization)} - ĐIỂM TIN BÁO CHÍ`, `${period ? `${period} ` : ''}NGÀY ${dateLabel}`), { minPt: 14, where: 'Bìa – dòng đầu', notes }));
+      c.xml = editShape(c.xml, m.title, (sp) => setParagraphs(sp, lines('TỔNG HỢP THÔNG TIN BÁO CHÍ', 'PHẢN ÁNH VỀ NGÀNH XÂY DỰNG')));
+    } else {
+      c.xml = editShape(c.xml, m.org, (sp) => setParagraphs(sp, lines(input.organization)));
+      c.xml = editShape(c.xml, m.title, (sp) => setParagraphs(sp, lines('TỔNG HỢP THÔNG TIN BÁO CHÍ', 'PHẢN ÁNH VỀ NGÀNH XÂY DỰNG', `NGÀY ${dateLabel}`)));
+    }
     c.xml = editShape(c.xml, m.summaryHeader, (sp) => setParagraphs(sp, lines(`TÓM TẮT BÌA – ${input.stories.length} TIN`)));
     for (const [g, k] of [['needs_attention', 'tt'], ['positive', 'tc'], ['neutral', 'tl']] as const) {
-      c.xml = editShape(c.xml, m[k].count, (sp) => fitHeader(setParagraphs(sp, lines(GROUP_LABEL[g], `${by(g).length} tin`)), g));
-      const fitted = fittedList(c.xml, m[k].list, by(g), `Bìa – nhóm ${GROUP_LABEL[g]}`, notes);
+      const head = v2 && g === 'needs_attention' && paraTemplates(getShape(c.xml, m[k].count)!).length >= 3 ? lines('TIN CẦN NGHIÊN CỨU,', 'XỬ LÝ', `${by(g).length} tin`) : null;
+      c.xml = editShape(c.xml, m[k].count, (sp) => (head ? setParagraphs(sp, head) : fitHeader(setParagraphs(sp, lines(GROUP_LABEL[g], `${by(g).length} tin`)), g)));
+      const fitted = fittedList(c.xml, m[k].list, by(g), `Bìa – nhóm ${GROUP_LABEL[g]}`, notes, v2 ? '• ' : '');
       c.xml = editShape(c.xml, m[k].list, (sp) => setParagraphs(sp, fitted, () => 0));
     }
-    c.xml = editShape(c.xml, m.date, (sp) => setParagraphs(sp, lines(`Thành phố Hồ Chí Minh, ngày ${d} tháng ${mo} năm ${y}`)));
+    const w = input.window;
+    const fmt = (iso: string) => { const p = vnParts(iso); return `${p.hh}:${p.mi} ${p.dd}/${p.mo}/${p.y}`; };
+    c.xml = editShape(c.xml, m.date, (sp) => setParagraphs(sp, lines(v2 && w ? `Khung tin: từ ${fmt(w.from)} đến ${fmt(w.to)} (giờ Việt Nam)` : `Thành phố Hồ Chí Minh, ngày ${d} tháng ${mo} năm ${y}`)));
     const coverImg = input.coverImageKey ? input.images.get(input.coverImageKey) : null;
-    if (!c.picture(m.pic, coverImg)) notes.push('Bìa: không có ảnh báo gốc phù hợp – bỏ khung ảnh bìa (không dùng ảnh thay thế).');
+    const placed = c.picture(m.pic, coverImg);
+    if (!placed) notes.push('Bìa: không có ảnh báo gốc phù hợp – bỏ khung ảnh bìa (không dùng ảnh thay thế).');
+    if (v2) {
+      const story = input.stories.find((s) => s.imageKey && s.imageKey === input.coverImageKey);
+      const src = story?.sources[0];
+      if (placed && coverImg) c.xml = editShape(c.xml, m.credit, (sp) => setParagraphs(sp, lines(`Ảnh: ${coverImg.credit || src?.name || 'báo gốc'}`)));
+      else c.xml = removeShape(c.xml, m.credit);
+      if (placed && story && src) {
+        const t = src.publishedAt ? vnParts(src.publishedAt) : null;
+        const linkRid = c.link(src.url);
+        c.xml = editShape(c.xml, m.caption, (sp) => coverCaption(sp, { title: story.title, source: src.name, linkRid, url: src.url, time: t ? `${t.hh}:${t.mi} ${t.dd}/${t.mo}` : '' }, notes));
+      } else c.xml = removeShape(c.xml, m.caption);
+    }
     push(c, m.slide);
   }
 

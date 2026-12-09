@@ -4,10 +4,18 @@
 - Specification: v1.2
 - Milestones: **M0 DONE · M1 DONE · M2 DONE · M5 DONE (original template; PDF via Microsoft PowerPoint or LibreOffice, visually inspected)** · M3/M4 mostly done · M6 partial
 - Repository: https://github.com/tinbaochi/tinbaochi.github.io (renamed from tinbaochi/collector on 26/11/2026; branch `main`, public) · Live site: https://tinbaochi.github.io/ (real data, scheduled collection editable on the web + on-demand "Thu thập")
-- Last session: 2026-11-26 (session 14x) – phone layout of the web app
+- Last session: 2026-12-09 (session 14y) – web template cover laid out like the user's deck
 - The user (GitHub `bccuong`) has authorised commits/pushes to this repo and GitHub Pages/Actions for this project.
 
-## ▶ RESUME HERE (session 14x – phone layout; 2026-11-26)
+## ▶ RESUME HERE (session 14y – new cover in the web template; 2026-12-09)
+- User sent baocao_Diem_tin_sang_2026-12-06-08-23-33.pptx and asked for the web template's slide 1 to look like its slide 1. Its shapes keep the audited ids (2, 3, 4098, 7, 10/11, 14/15, 18/19, 20) plus #4099 (credit strip on the photo) and #4 (caption).
+- web/public/templates/skill-so-xay-dung.pptx: slide 1 replaced by that layout (template's own sample photo rId3 kept, picture hyperlink removed, caption link = new rId4, sample caption/credit neutral). reference/…/reference-report.pptx untouched. Built with a one-off script (scratchpad make-template.cjs).
+- src/reports/templatePptx.ts: COVER_V2 when #4 and #4099 exist – "<office> - ĐIỂM TIN BÁO CHÍ" / "SÁNG|CHIỀU|TỐI NGÀY dd/mm/yyyy" (by the window end), 2-line green title, "TIN CẦN NGHIÊN CỨU," / "XỬ LÝ" / "n tin", "• " lists, credit "Ảnh: …", caption title + "Nguồn:" link + (hh:mm dd/mm) on one line (Times measured ×0.92, then "…" + note), footer "Khung tin: từ … đến … (giờ Việt Nam)"; no photo → frame, credit, caption removed. Older/uploaded templates keep the old cover. Callers pass window (web/src/api.ts, src/server/app.ts).
+- scripts/render-cover-check.ts: fills the web template with "[Mẫu thử]" stories for a PowerPoint render (checked morning + afternoon covers: match the user's slide 1).
+- Tests: typecheck OK, vitest 206/206 (3 new cover tests on the web template), test:ui 14/14, test:ui:live 21/21.
+- Next step: push (needs the user's OK), then export a real report on the web with "Mẫu Sở Xây dựng TP.HCM" and compare with the user's deck.
+
+## (history) Session 14x – phone layout; 2026-11-26)
 - User (iPhone screenshots): layouts on the phone not optimal. Audited every screen at 390 px with Playwright (Edge, isMobile/hasTouch) + a script listing elements wider than the screen.
 - Settings (web/src/Settings.tsx): phones = list of sections → one section full screen with "‹ Các mục" back (data-testid settings-nav / settings-back); desktop keeps two columns. Compact header ("Cả nhóm" chip, note popup fits the screen). Tài khoản: one card per account on phones (users-list), table from sm up.
 - Main page (web/src/App.tsx): tabs = 3 equal columns with short labels (CSS .short-label + data-short, full text kept for screen readers/tests); search full width; category chips one sideways-scrolling row (.scroll-row); story card: photo as a thumbnail beside the title, no empty "không có ảnh" box, actions in one row (Liên quan / Không / Chi tiết / 💡 / Loại); date fields fill the width; header compact (QR button hidden below 640 px – desktop tool for slides). Touch screens: buttons ≥ 40 px, small buttons ≥ 36 px, bigger checkboxes (index.css).
