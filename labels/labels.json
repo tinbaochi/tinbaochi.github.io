@@ -1,6 +1,6 @@
 {
  "note": "Team review labels pulled nightly from the review worker; reviewer names pseudonymised.",
- "count": 958,
+ "count": 966,
  "labels": [
   {
    "v": 1,
@@ -13413,6 +13413,118 @@
    "note": "",
    "at": "2026-12-07T02:08:17.913Z",
    "reviewer": "r_e7f4696519"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_234b89b0e4442eb0",
+   "url": "https://dantri.com.vn/thoi-su/tphcm-de-xuat-chi-hon-1000-ty-dong-xay-cau-vuot-tren-quoc-lo-51-20261207235006164.htm",
+   "title": "TPHCM đề xuất chi hơn 1.000 tỷ đồng xây cầu vượt trên quốc lộ 51",
+   "sourceId": "dantri-com-vn",
+   "label": null,
+   "category": null,
+   "assessment": "positive",
+   "note": "",
+   "at": "2026-12-08T09:01:36.256Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_3304a721bc5f3971",
+   "url": "https://vnexpress.net/co-gai-nhung-khan-vao-ket-nuoc-bon-cau-cam-cu-mot-gio-cho-cuu-ho-5153697.html",
+   "title": "Cô gái nhúng khăn vào két nước bồn cầu, cầm cự một giờ chờ cứu hộ",
+   "sourceId": "vnexpress-net",
+   "label": "irrelevant",
+   "category": null,
+   "assessment": null,
+   "note": "",
+   "at": "2026-12-08T08:31:23.019Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_39129ec738070fb7",
+   "url": "https://baoxaydung.vn/tphcm-lay-ha-tang-giao-thong-lam-dong-luc-phat-trien-thao-go-cac-diem-nghen-do-thi-192261208085846322.htm",
+   "title": "TP.HCM: Lấy hạ tầng giao thông làm động lực phát triển, tháo gỡ các điểm nghẽn đô thị",
+   "sourceId": "baoxaydung-vn",
+   "label": null,
+   "category": null,
+   "assessment": "neutral",
+   "note": "",
+   "at": "2026-12-08T09:01:07.904Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_67924d4b458cc5fb",
+   "url": "https://thanhnien.vn/duong-nguyen-van-bua-o-tphcm-duoc-dau-tu-hon-2978-ti-dong-de-mo-rong-185261208135332309.htm",
+   "title": "Đường Nguyễn Văn Bứa ở TP.HCM được đầu tư hơn 2.978 tỉ đồng để mở rộng",
+   "sourceId": "thanhnien-vn",
+   "label": null,
+   "category": null,
+   "assessment": "positive",
+   "note": "",
+   "at": "2026-12-08T09:22:14.311Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_69faee9d1174c719",
+   "url": "https://dantri.com.vn/thoi-su/tai-xe-va-chu-xe-tai-bi-phat-59-trieu-dong-vi-7-loi-vi-pham-tren-cao-toc-20261208141000935.htm",
+   "title": "Tài xế và chủ xe tải bị phạt 59 triệu đồng vì 7 lỗi vi phạm trên cao tốc",
+   "sourceId": "dantri-com-vn",
+   "label": "irrelevant",
+   "category": null,
+   "assessment": null,
+   "note": "",
+   "at": "2026-12-08T08:31:09.643Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_a56cfdf09c558450",
+   "url": "https://vnexpress.net/tp-hcm-du-kien-mien-ve-xe-buyt-cho-toan-dan-nam-2027-5153599.html",
+   "title": "TP HCM dự kiến miễn vé xe buýt cho toàn dân năm 2027",
+   "sourceId": "vnexpress-net",
+   "label": null,
+   "category": null,
+   "assessment": "positive",
+   "note": "",
+   "at": "2026-12-08T08:32:53.394Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_b752df07b40a895f",
+   "url": "https://baoxaydung.vn/de-xuat-xay-cau-vuot-hon-1000-ty-dong-tai-nut-giao-quoc-lo-51-duong-phuoc-binh-192261208110345945.htm",
+   "title": "Đề xuất xây cầu vượt hơn 1.000 tỷ đồng tại nút giao quốc lộ 51 - đường Phước Bình",
+   "sourceId": "baoxaydung-vn",
+   "label": null,
+   "category": null,
+   "assessment": "positive",
+   "note": "",
+   "at": "2026-12-08T09:02:11.783Z",
+   "reviewer": "r_6ab5ab493c"
+  },
+  {
+   "v": 1,
+   "reportDate": "2026-12-08",
+   "articleId": "a_e04fffae1d434104",
+   "url": "https://baoxaydung.vn/tphcm-du-kien-chi-gan-3000-ty-dong-mo-rong-duong-nguyen-van-bua-xay-cau-lon-192261208100141779.htm",
+   "title": "TP.HCM dự kiến chi gần 3.000 tỷ đồng mở rộng đường Nguyễn Văn Bứa, xây cầu Lớn",
+   "sourceId": "baoxaydung-vn",
+   "label": null,
+   "category": null,
+   "assessment": "positive",
+   "note": "",
+   "at": "2026-12-08T08:32:14.486Z",
+   "reviewer": "r_6ab5ab493c"
   }
  ]
 }
