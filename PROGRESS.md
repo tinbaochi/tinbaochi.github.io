@@ -13,7 +13,8 @@
 - src/reports/templatePptx.ts: COVER_V2 when #4 and #4099 exist – "<office> - ĐIỂM TIN BÁO CHÍ" / "SÁNG|CHIỀU|TỐI NGÀY dd/mm/yyyy" (by the window end), 2-line green title, "TIN CẦN NGHIÊN CỨU," / "XỬ LÝ" / "n tin", "• " lists, credit "Ảnh: …", caption title + "Nguồn:" link + (hh:mm dd/mm) on one line (Times measured ×0.92, then "…" + note), footer "Khung tin: từ … đến … (giờ Việt Nam)"; no photo → frame, credit, caption removed. Older/uploaded templates keep the old cover. Callers pass window (web/src/api.ts, src/server/app.ts).
 - scripts/render-cover-check.ts: fills the web template with "[Mẫu thử]" stories for a PowerPoint render (checked morning + afternoon covers: match the user's slide 1).
 - Tests: typecheck OK, vitest 206/206 (3 new cover tests on the web template), test:ui 14/14, test:ui:live 21/21.
-- Next step: push (needs the user's OK), then export a real report on the web with "Mẫu Sở Xây dựng TP.HCM" and compare with the user's deck.
+- Pushed with the user's OK (8ee1463): CI and Pages deploy success; https://tinbaochi.github.io/templates/skill-so-xay-dung.pptx = the new template (byte-identical).
+- Next step: export a real report on the web with "Mẫu Sở Xây dựng TP.HCM" and compare with the user's deck.
 
 ## (history) Session 14x – phone layout; 2026-11-26)
 - User (iPhone screenshots): layouts on the phone not optimal. Audited every screen at 390 px with Playwright (Edge, isMobile/hasTouch) + a script listing elements wider than the screen.
