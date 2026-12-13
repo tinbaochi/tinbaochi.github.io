@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '30 16 * * *' # 23:30 Asia/Ho_Chi_Minh
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Full resync (read every label again instead of only new and changed ones)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +32,7 @@ jobs:
         env:
           REVIEW_API_URL: ${{ vars.REVIEW_API_URL }}
           EXPORT_TOKEN: ${{ secrets.EXPORT_TOKEN }}
+          FULL_RESYNC: ${{ inputs.full && '1' || '' }}
         run: npx tsx scripts/pull-labels.ts
       # daily filter suggestions learned from the labels + review decisions (Cài đặt › Gợi ý cải thiện); never blocks the commit
       - name: Daily filter suggestions

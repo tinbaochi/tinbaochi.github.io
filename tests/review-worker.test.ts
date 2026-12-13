@@ -90,6 +90,62 @@ describe('shared review worker', () => {
     expect(((await r.json()) as { count: number }).count).toBe(1050);
     expect(kv.ops).toBeLessThan(20);
   });
+  it('paged export: few KV operations per call whatever the size, only changed records, every key listed', async () => {
+    /** KV double with real paging (limit + cursor), bulk get and an operation count per request */
+    class PagedKV extends MemKV {
+      ops = 0;
+      override async get(k: string | string[]): Promise<any> {
+        this.ops++;
+        if (!Array.isArray(k)) return this.m.get(k)?.v ?? null;
+        if (k.length > 100) throw new Error('KV bulk get takes at most 100 keys');
+        return new Map(k.map((n) => [n, this.m.get(n)?.v ?? null]));
+      }
+      override async list(o: { prefix: string; cursor?: string; limit?: number }) {
+        this.ops++;
+        const all = [...this.m.entries()].filter(([k]) => k.startsWith(o.prefix)).sort(([a], [b]) => a.localeCompare(b));
+        const from = o.cursor ? Number(o.cursor) : 0;
+        const end = from + (o.limit ?? 1000);
+        const keys = all.slice(from, end).map(([name, x]) => ({ name, metadata: x.meta }));
+        return end >= all.length ? { keys, list_complete: true } : { keys, list_complete: false, cursor: String(end) };
+      }
+    }
+    const kv = new PagedKV();
+    const e = env(kv);
+    const N = 12_345;
+    for (let i = 0; i < N; i++) {
+      const t = i < N - 30 ? '2026-12-01T00:00:00.000Z' : '2026-12-12T10:00:00.000Z';
+      kv.m.set(`l:2026-12-01:a_${String(i).padStart(12, '0')}:r`, { v: JSON.stringify({ v: 1, reportDate: '2026-12-01', articleId: `a_${i}`, at: t }), meta: { t } });
+    }
+    kv.m.set('l:2026-11-01:a_000000legacy:r', { v: JSON.stringify({ v: 1, reportDate: '2026-11-01', articleId: 'a_legacy' }) }); // no metadata → always sent
+    const page = async (q: string) => {
+      kv.ops = 0;
+      const r = await handle(new Request(`https://w.example/export?paged=1${q}`, { headers: { authorization: 'Bearer export-secret' } }), e);
+      expect(r.status).toBe(200);
+      expect(kv.ops).toBeLessThanOrEqual(60);
+      return (await r.json()) as { keys: string[]; labels: Array<{ articleId: string }>; cursor: string | null };
+    };
+    const walk = async (since: string) => {
+      const keys: string[] = [];
+      const labels: Array<{ articleId: string }> = [];
+      let cursor: string | null = '';
+      do {
+        const j = await page(`${since ? `&changedSince=${since}` : ''}${cursor ? `&cursor=${cursor}` : ''}`);
+        keys.push(...j.keys);
+        labels.push(...j.labels);
+        cursor = j.cursor;
+      } while (cursor);
+      return { keys, labels };
+    };
+    const inc = await walk('2026-12-10T00:00:00.000Z');
+    expect(inc.keys).toHaveLength(N + 1);
+    expect(inc.labels).toHaveLength(31);
+    expect(inc.labels.some((l) => l.articleId === 'a_legacy')).toBe(true);
+    const full = await walk('');
+    expect(full.labels).toHaveLength(N + 1);
+    // the one-shot export (older pullers) is unchanged
+    const r = await handle(new Request('https://w.example/export', { headers: { authorization: 'Bearer export-secret' } }), e);
+    expect(((await r.json()) as { count: number; keys?: unknown }).keys).toBeUndefined();
+  });
   it('secrets stored with a trailing newline (shell pipe) still match', async () => {
     const e = { ...env(), EXPORT_TOKEN: 'export-secret\n' };
     expect((await handle(new Request('https://w.example/export', { headers: { authorization: 'Bearer export-secret' } }), e)).status).toBe(200);

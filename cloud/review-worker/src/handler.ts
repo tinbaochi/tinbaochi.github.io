@@ -196,6 +196,35 @@ async function getMany(kv: KVLike, names: string[]): Promise<Array<string | null
   return out;
 }
 
+/** KV list pages (1,000 keys each) one /export?paged=1 request reads: at most 5 list + 50 bulk-get operations per call */
+export const EXPORT_PAGE_LISTS = 5;
+/**
+ * One page of the label export, so the nightly pull stays far below the 1,000 KV operations per invocation however
+ * many labels pile up. Returns every label key of the page (lets the puller drop deleted labels) and the full record
+ * only of labels written after `changedSince` (each key's metadata carries its write time `t`; keys without it are
+ * always sent). `cursor` continues the listing; null when done. Without `changedSince` every record is sent (full resync).
+ */
+async function exportPage(kv: KVLike, q: URLSearchParams) {
+  const since = q.get('changedSince') ?? '';
+  const sinceOk = !Number.isNaN(Date.parse(since)) ? new Date(since).toISOString() : '';
+  let cursor: string | undefined = q.get('cursor') || undefined;
+  const keys: string[] = [];
+  const changed: string[] = [];
+  for (let i = 0; i < EXPORT_PAGE_LISTS; i++) {
+    const r = await kv.list({ prefix: 'l:', cursor, limit: 1000 });
+    for (const k of r.keys) {
+      keys.push(k.name);
+      const t = (k.metadata as { t?: unknown } | undefined)?.t;
+      if (!sinceOk || typeof t !== 'string' || t > sinceOk) changed.push(k.name);
+    }
+    cursor = r.list_complete || !r.cursor ? undefined : r.cursor;
+    if (!cursor) break;
+  }
+  const labels: LabelRecord[] = [];
+  for (const v of await getMany(kv, changed)) if (v) labels.push(JSON.parse(v) as LabelRecord);
+  return { exportedAt: new Date().toISOString(), changedSince: sinceOk || null, keys, count: labels.length, labels, cursor: cursor ?? null };
+}
+
 async function gh(env: Env, f: Fetch, path: string, init: RequestInit = {}) {
   return f(`https://api.github.com/repos/${env.GITHUB_REPO}${path}`, {
     ...init,
@@ -849,6 +878,7 @@ async function route(req: Request, env: Env, f: Fetch): Promise<Response> {
     const auth = req.headers.get('authorization') ?? '';
     // secrets set through a shell pipe may carry a trailing newline – compare trimmed values
     if (!safeEqual(auth.trim(), `Bearer ${(env.EXPORT_TOKEN ?? '').trim()}`)) return json({ error: 'UNAUTHORIZED' }, 401, {});
+    if (url.searchParams.has('paged')) return json(await exportPage(env.REVIEWS, url.searchParams), 200, {});
     const since = url.searchParams.get('since') ?? '';
     const keys = await listAll(env.REVIEWS, since && DATE.test(since) ? `l:${since.slice(0, 7)}` : 'l:');
     const out: LabelRecord[] = [];
