@@ -179,6 +179,23 @@ async function listAll(kv: KVLike, prefix: string) {
   return keys;
 }
 
+/**
+ * Read many keys with KV bulk get: up to 100 keys count as ONE KV operation. A Worker invocation may make at most
+ * 1,000 KV operations, so reading the labels one by one broke /export once the store passed ~1,000 labels (10/12/2026).
+ * Falls back to single reads where the store has no bulk get (test doubles).
+ */
+async function getMany(kv: KVLike, names: string[]): Promise<Array<string | null>> {
+  const out: Array<string | null> = [];
+  const bulkGet = kv.get as unknown as (keys: string[]) => Promise<unknown>;
+  for (let i = 0; i < names.length; i += 100) {
+    const chunk = names.slice(i, i + 100);
+    const m = await bulkGet.call(kv, chunk);
+    if (m instanceof Map) for (const n of chunk) out.push((m.get(n) as string | null | undefined) ?? null);
+    else for (const n of chunk) out.push(await kv.get(n));
+  }
+  return out;
+}
+
 async function gh(env: Env, f: Fetch, path: string, init: RequestInit = {}) {
   return f(`https://api.github.com/repos/${env.GITHUB_REPO}${path}`, {
     ...init,
@@ -835,10 +852,7 @@ async function route(req: Request, env: Env, f: Fetch): Promise<Response> {
     const since = url.searchParams.get('since') ?? '';
     const keys = await listAll(env.REVIEWS, since && DATE.test(since) ? `l:${since.slice(0, 7)}` : 'l:');
     const out: LabelRecord[] = [];
-    for (const k of keys) {
-      const v = await env.REVIEWS.get(k.name);
-      if (v) out.push(JSON.parse(v) as LabelRecord);
-    }
+    for (const v of await getMany(env.REVIEWS, keys.map((k) => k.name))) if (v) out.push(JSON.parse(v) as LabelRecord);
     return json({ exportedAt: new Date().toISOString(), count: out.length, labels: out }, 200, {});
   }
 

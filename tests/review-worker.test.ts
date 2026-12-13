@@ -69,6 +69,27 @@ describe('shared review worker', () => {
     expect(j.count).toBe(1);
     expect(j.labels[0]!.reviewerId).toBe('nguyen-van-duc');
   });
+  it('export stays under the 1,000 KV operations per invocation with more than 1,000 labels (bulk reads)', async () => {
+    /** like Cloudflare KV: get(string[]) reads up to 100 keys as one operation; every call is counted */
+    class BulkKV extends MemKV {
+      ops = 0;
+      override async get(k: string | string[]): Promise<any> {
+        this.ops++;
+        if (!Array.isArray(k)) return this.m.get(k)?.v ?? null;
+        if (k.length > 100) throw new Error('KV bulk get takes at most 100 keys');
+        return new Map(k.map((n) => [n, this.m.get(n)?.v ?? null]));
+      }
+      override async list(o: { prefix: string }) { this.ops++; return super.list(o); }
+    }
+    const kv = new BulkKV();
+    const e = env(kv);
+    for (let i = 0; i < 1050; i++) kv.m.set(`l:2026-12-09:a_${String(i).padStart(12, '0')}:r`, { v: JSON.stringify({ v: 1, reportDate: '2026-12-09', articleId: `a_${i}` }) });
+    kv.ops = 0;
+    const r = await handle(new Request('https://w.example/export', { headers: { authorization: 'Bearer export-secret' } }), e);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { count: number }).count).toBe(1050);
+    expect(kv.ops).toBeLessThan(20);
+  });
   it('secrets stored with a trailing newline (shell pipe) still match', async () => {
     const e = { ...env(), EXPORT_TOKEN: 'export-secret\n' };
     expect((await handle(new Request('https://w.example/export', { headers: { authorization: 'Bearer export-secret' } }), e)).status).toBe(200);
